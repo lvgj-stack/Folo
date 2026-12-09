@@ -23,6 +23,7 @@ import {
   useGeneralSettingKey,
   useGeneralSettingSelector,
   useGeneralSettingValue,
+  useIsCustomAIProviderReady,
 } from "~/atoms/settings/general"
 import { useDialog } from "~/components/ui/modal/stacked/hooks"
 import { useProxyValue, useSetProxy } from "~/hooks/biz/useProxySetting"
@@ -40,6 +41,7 @@ import {
   WrapEnhancedSettingTab,
 } from "../hooks/useWrapEnhancedSettingItem"
 import { SettingItemGroup } from "../section"
+import { CustomAIProviderSetting } from "./custom-ai-provider"
 
 const { defineSettingItem: _defineSettingItem, SettingBuilder } = createSetting(
   "general",
@@ -117,6 +119,7 @@ export const SettingGeneral = () => {
           }),
           TranslationModeSelector,
           ActionLanguageSelector,
+          CustomAIProviderSetting,
 
           {
             type: "title",
@@ -317,7 +320,8 @@ const TranslationModeSelector = () => {
   const translationMode = useGeneralSettingKey("translationMode")
   const role = useUserRole()
   const isPaymentEnabled = useIsPaymentEnabled()
-  const disabledForRole = role === UserRole.Free && isPaymentEnabled
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
+  const disabledForRole = role === UserRole.Free && isPaymentEnabled && !isCustomAIProviderReady
 
   return (
     <>

@@ -20,14 +20,17 @@ import { Select } from "@/src/components/ui/form/Select"
 import {
   GroupedInsetListCard,
   GroupedInsetListCell,
+  GroupedInsetListNavigationLink,
   GroupedInsetListSectionHeader,
 } from "@/src/components/ui/grouped/GroupedList"
 import { Switch } from "@/src/components/ui/switch/Switch"
 import { changeAppLanguage } from "@/src/lib/i18n"
+import { useNavigation } from "@/src/lib/navigation/hooks"
 import type { NavigationControllerView } from "@/src/lib/navigation/types"
 import { fetchTtsVoices } from "@/src/modules/player/tts-service"
 
 import { PaidSettingCell } from "../components/PaidSettingCell"
+import { CustomAIProviderScreen } from "./CustomAIProvider"
 
 // In a row as narrow as a phone-wide iPad window or a 2x iPhone, the select gives way to the
 // setting name, whose words a fixed 200 pt select broke mid-word
@@ -170,6 +173,7 @@ function VoiceSetting() {
 
 export const GeneralScreen: NavigationControllerView = () => {
   const { t } = useTranslation("settings")
+  const navigation = useNavigation()
 
   const translation = useGeneralSettingKey("translation")
   const isTranslationLocked = useGeneralPaidSettingLocked("translation")
@@ -234,6 +238,13 @@ export const GeneralScreen: NavigationControllerView = () => {
         </PaidSettingCell>
         <TranslationModeSetting />
         <LanguageSetting settingKey="actionLanguage" />
+        <GroupedInsetListNavigationLink
+          label={t("general.custom_ai_provider.label")}
+          description={t("general.custom_ai_provider.description")}
+          onPress={() => {
+            navigation.pushControllerView(CustomAIProviderScreen)
+          }}
+        />
       </GroupedInsetListCard>
 
       <GroupedInsetListSectionHeader label={t("general.tts")} />

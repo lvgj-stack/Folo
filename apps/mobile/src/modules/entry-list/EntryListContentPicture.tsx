@@ -9,7 +9,11 @@ import type { ElementRef } from "react"
 import { useImperativeHandle, useRef } from "react"
 import { StyleSheet, View } from "react-native"
 
-import { useActionLanguage, useGeneralSettingKey } from "@/src/atoms/settings/general"
+import {
+  useActionLanguage,
+  useGeneralSettingKey,
+  useIsCustomAIProviderReady,
+} from "@/src/atoms/settings/general"
 import { useBottomTabBarHeight } from "@/src/components/layouts/tabbar/hooks"
 import { PlatformActivityIndicator } from "@/src/components/ui/loading/PlatformActivityIndicator"
 import { Skeleton, SkeletonPulse } from "@/src/components/ui/skeleton/Skeleton"
@@ -95,8 +99,12 @@ export const EntryListContentPicture = ({
   const translationMode = useGeneralSettingKey("translationMode")
   const actionLanguage = useActionLanguage()
   const userRole = useUserRole()
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
   const translationPrefetchEnabled =
-    translation && (userRole == null || (userRole !== UserRole.Free && userRole !== UserRole.Trial))
+    translation &&
+    (isCustomAIProviderReady ||
+      userRole == null ||
+      (userRole !== UserRole.Free && userRole !== UserRole.Trial))
   usePrefetchEntryTranslation({
     entryIds: active ? viewableItems.map((item) => item.key) : [],
     language: actionLanguage,

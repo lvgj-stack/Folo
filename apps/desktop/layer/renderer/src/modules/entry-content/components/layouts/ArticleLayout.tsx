@@ -6,9 +6,10 @@ import { useFeedById } from "@follow/store/feed/hooks"
 import { useIsInbox } from "@follow/store/inbox/hooks"
 import { cn } from "@follow/utils"
 import { useAtomValue } from "jotai"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { AIChatPanelStyle, useAIChatPanelStyle, useAIPanelVisibility } from "~/atoms/settings/ai"
+import { useIsCustomAIProviderReady } from "~/atoms/settings/general"
 import { customCSSPreviewAtom, useUISettingKey } from "~/atoms/settings/ui"
 import { ErrorBoundary } from "~/components/common/ErrorBoundary"
 import { ShadowDOM } from "~/components/common/ShadowDOM"
@@ -16,6 +17,7 @@ import type { TocRef } from "~/components/ui/markdown/components/Toc"
 import { useInPeekModal } from "~/components/ui/modal/inspire/InPeekModal"
 import { readableContentMaxWidthClassName } from "~/constants/ui"
 import { useRenderStyle } from "~/hooks/biz/useRenderStyle"
+import type { TextSelectionEvent } from "~/lib/simple-text-selection"
 import { useOptionalChatHasMessages } from "~/modules/ai-chat/store/hooks"
 import { EntryContentHTMLRenderer } from "~/modules/renderer/html"
 import { EntryContentMarkdownRenderer } from "~/modules/renderer/markdown"
@@ -28,6 +30,7 @@ import { EntryRenderError } from "../entry-content/EntryRenderError"
 import { ReadabilityNotice } from "../entry-content/ReadabilityNotice"
 import { EntryAttachments } from "../EntryAttachments"
 import { EntryTitle } from "../EntryTitle"
+import { TextSelectionToolbar } from "../selection/TextSelectionToolbar"
 import { getArticleRendererContent } from "./content-selection"
 import { MediaTranscript, TranscriptToggle, useTranscription } from "./shared"
 import { ArticleAudioPlayer } from "./shared/AudioPlayer"
@@ -62,6 +65,14 @@ export const ArticleLayout: React.FC<EntryLayoutProps> = ({
   const shouldShowAISummary =
     aiChatPanelStyle === AIChatPanelStyle.Floating || !isAIPanelVisible || chatHasMessages
 
+  // With a custom AI provider, selected text can be explained right where it is read
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
+  const [textSelection, setTextSelection] = useState<TextSelectionEvent | null>(null)
+  const handleSelectionClear = useCallback(() => setTextSelection(null), [])
+  useEffect(() => {
+    handleSelectionClear()
+  }, [entryId, showTranscript, isCustomAIProviderReady, handleSelectionClear])
+
   if (!entry) return null
 
   return (
@@ -90,7 +101,12 @@ export const ArticleLayout: React.FC<EntryLayoutProps> = ({
                 type="transcription"
               />
             ) : (
-              <ShadowDOM injectHostStyles={!isInbox}>
+              <ShadowDOM
+                injectHostStyles={!isInbox}
+                textSelectionEnabled={isCustomAIProviderReady}
+                onTextSelect={setTextSelection}
+                onSelectionClear={handleSelectionClear}
+              >
                 {!!customCSS && <MemoedDangerousHTMLStyle>{customCSS}</MemoedDangerousHTMLStyle>}
 
                 <Renderer
@@ -105,6 +121,14 @@ export const ArticleLayout: React.FC<EntryLayoutProps> = ({
             )}
           </ErrorBoundary>
         </div>
+
+        {isCustomAIProviderReady && (
+          <TextSelectionToolbar
+            selection={textSelection}
+            onRequestClose={handleSelectionClear}
+            entryId={entryId}
+          />
+        )}
       </WrappedElementProvider>
 
       <EntryAttachments entryId={entryId} />

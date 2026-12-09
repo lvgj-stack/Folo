@@ -1,11 +1,17 @@
 import { Spring } from "@follow/components/constants/spring.js"
 import { RootPortal } from "@follow/components/ui/portal/index.js"
+import type { SupportedActionLanguage } from "@follow/shared"
+import { explainSelection } from "@follow/store/custom-ai/explain"
+import { getActiveCustomAIProvider } from "@follow/store/custom-ai/provider"
+import { getEntry } from "@follow/store/entry/getter"
 import { cn } from "@follow/utils"
 import { m } from "motion/react"
 import type { CSSProperties, MouseEventHandler } from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { getActionLanguage, useIsCustomAIProviderReady } from "~/atoms/settings/general"
+import { Markdown } from "~/components/ui/markdown/Markdown"
 import { PlainModal } from "~/components/ui/modal/stacked/custom-modal"
 import { useModalStack } from "~/components/ui/modal/stacked/hooks"
 import { copyToClipboard } from "~/lib/clipboard"
@@ -40,6 +46,8 @@ const DEFAULT_DIMENSIONS = {
 
 const VIEWPORT_PADDING = 12
 
+type Explanation = { status: "loading" | "done" | "error"; text: string }
+
 export function TextSelectionToolbar({
   selection,
   onRequestClose,
@@ -52,6 +60,15 @@ export function TextSelectionToolbar({
   const [toolbarSize, setToolbarSize] = useState(DEFAULT_DIMENSIONS)
   const [copied, setCopied] = useState(false)
   const [viewport, setViewport] = useState(() => getViewport())
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
+  const [explanation, setExplanation] = useState<Explanation | null>(null)
+  const explainAbortRef = useRef<AbortController | null>(null)
+
+  // A new selection starts without the explanation of the previous one
+  useEffect(() => {
+    setExplanation(null)
+    return () => explainAbortRef.current?.abort()
+  }, [selection])
 
   useEffect(() => {
     const handleResize = () => setViewport(getViewport())
@@ -64,7 +81,11 @@ export function TextSelectionToolbar({
   useEffect(() => {
     if (!selection) return
 
-    const handleScroll = () => onRequestClose()
+    const handleScroll = (event: Event) => {
+      // Scrolling a long explanation inside the toolbar keeps it open
+      if (toolbarRef.current?.contains(event.target as Node)) return
+      onRequestClose()
+    }
     window.addEventListener("scroll", handleScroll, true)
     return () => {
       window.removeEventListener("scroll", handleScroll, true)
@@ -78,7 +99,7 @@ export function TextSelectionToolbar({
       width: rect.width || DEFAULT_DIMENSIONS.width,
       height: rect.height || DEFAULT_DIMENSIONS.height,
     })
-  }, [selection, copied])
+  }, [selection, copied, explanation])
 
   useEffect(() => {
     if (!copied) return
@@ -123,6 +144,29 @@ export function TextSelectionToolbar({
     onRequestClose()
   }, [selection, entryId, present, onRequestClose, t])
 
+  const handleExplain = useCallback(async () => {
+    const provider = getActiveCustomAIProvider()
+    if (!selection || !provider) return
+    explainAbortRef.current?.abort()
+    const controller = new AbortController()
+    explainAbortRef.current = controller
+
+    setExplanation({ status: "loading", text: "" })
+    try {
+      const text = await explainSelection(provider, {
+        text: selection.selectedText,
+        articleTitle: entryId ? getEntry(entryId)?.title : undefined,
+        language: getActionLanguage() as SupportedActionLanguage,
+        signal: controller.signal,
+      })
+      if (!controller.signal.aborted) setExplanation({ status: "done", text })
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setExplanation({ status: "error", text: (error as Error).message })
+      }
+    }
+  }, [selection, entryId])
+
   const handleMouseDown: MouseEventHandler<HTMLDivElement> = (event) => {
     event.preventDefault()
   }
@@ -165,6 +209,14 @@ export function TextSelectionToolbar({
               onClick={handleShare}
             />
           ) : null}
+          {isCustomAIProviderReady ? (
+            <ToolbarButton
+              iconClassName="i-mgc-translate-2-cute-re"
+              label={t("entry_content.selection_toolbar.explain")}
+              onClick={handleExplain}
+              active={!!explanation}
+            />
+          ) : null}
           {onAskAI ? (
             <ToolbarButton
               iconClassName="i-mingcute-sparkles-2-line"
@@ -173,6 +225,22 @@ export function TextSelectionToolbar({
             />
           ) : null}
         </div>
+        {explanation ? (
+          <div className="relative max-h-[50vh] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto border-t border-border/50 px-3 py-2.5 text-sm text-text">
+            {explanation.status === "loading" ? (
+              <div className="flex items-center gap-2 text-text-secondary">
+                <i className="i-mgc-loading-3-cute-re animate-spin" />
+                <span>{t("entry_content.selection_toolbar.explaining")}</span>
+              </div>
+            ) : explanation.status === "error" ? (
+              <p className="text-red">{explanation.text}</p>
+            ) : (
+              <Markdown className="prose-sm max-w-none prose-p:my-1 prose-ul:my-1">
+                {explanation.text}
+              </Markdown>
+            )}
+          </div>
+        ) : null}
       </m.div>
     </RootPortal>
   )

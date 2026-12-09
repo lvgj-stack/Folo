@@ -249,6 +249,8 @@
   "entry_content.selection_toolbar.copy": "コピー",
   "entry_content.selection_toolbar.copy_image": "画像をコピー",
   "entry_content.selection_toolbar.copying": "コピー中...",
+  "entry_content.selection_toolbar.explain": "解説",
+  "entry_content.selection_toolbar.explaining": "解説中…",
   "entry_content.selection_toolbar.poster_copied": "ポスターをクリップボードにコピーしました",
   "entry_content.selection_toolbar.poster_copy_failed": "ポスターのコピーに失敗しました",
   "entry_content.selection_toolbar.share": "共有",

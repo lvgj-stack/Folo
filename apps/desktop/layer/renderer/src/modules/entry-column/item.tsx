@@ -5,7 +5,11 @@ import { useUserRole } from "@follow/store/user/hooks"
 import type { FC } from "react"
 import { memo } from "react"
 
-import { useActionLanguage, useGeneralSettingKey } from "~/atoms/settings/general"
+import {
+  useActionLanguage,
+  useGeneralSettingKey,
+  useIsCustomAIProviderReady,
+} from "~/atoms/settings/general"
 
 import { getItemComponentByView } from "./Items/getItemComponentByView"
 import { EntryItemWrapper } from "./layouts/EntryItemWrapper"
@@ -27,7 +31,9 @@ const EntryItemImpl = memo(function EntryItemImpl({
   const translationMode = useGeneralSettingKey("translationMode")
   const actionLanguage = useActionLanguage()
   const userRole = useUserRole()
-  const shouldPrefetchTranslation = enableTranslation && !isFreeRole(userRole)
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
+  const shouldPrefetchTranslation =
+    enableTranslation && (!isFreeRole(userRole) || isCustomAIProviderReady)
   const translation = useEntryTranslation({
     entryId,
     language: actionLanguage,

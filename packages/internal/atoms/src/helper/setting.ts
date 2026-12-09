@@ -1,6 +1,11 @@
 import { UserRole } from "@follow/constants"
 import { useRefValue } from "@follow/hooks"
 import { getSettingPaidLevel, SettingPaidLevels } from "@follow/shared/settings/constants"
+import {
+  isCustomAIProviderReady,
+  isUnlockedByCustomAIProvider,
+} from "@follow/shared/settings/custom-ai"
+import type { CustomAIProviderSettings } from "@follow/shared/settings/interface"
 import { useUserStore } from "@follow/store/user/store"
 import { EventBus } from "@follow/utils/event-bus"
 import { createAtomHooks } from "@follow/utils/jotai"
@@ -56,16 +61,34 @@ export const createSettingAtom = <T extends object>(
     if (!role) return !!whoami
     return role !== UserRole.Free && role !== UserRole.Trial
   }
+  // A custom AI provider on this device runs the AI features that the plans gate on the server
+  const readCustomAIProviderReady = (settings: unknown) =>
+    isCustomAIProviderReady(
+      (settings as { customAIProvider?: CustomAIProviderSettings } | null)?.customAIProvider,
+    )
+  const customAIProviderReadyAtom = selectAtom(atom, readCustomAIProviderReady)
+  const canAccessSetting = (key: string) => {
+    if (
+      isUnlockedByCustomAIProvider(settingKey, key) &&
+      readCustomAIProviderReady(getSettingsRaw())
+    )
+      return true
+    return canUpdatePaidSetting(getSettingPaidLevel(settingKey, key))
+  }
+
   // Re-renders the setting hooks when the paid access may have changed
-  const usePaidAccessKey = () => useUserStore((state) => `${state.role}:${!!state.whoami}`)
+  const usePaidAccessKey = () => {
+    const roleKey = useUserStore((state) => `${state.role}:${!!state.whoami}`)
+    const customAIProviderReady = useAtomValue(customAIProviderReadyAtom)
+    return `${roleKey}:${customAIProviderReady}`
+  }
 
   const resolveAccessibleValue = (
     key: string,
     value: unknown,
     defaults: Record<string, unknown>,
   ) => {
-    const requiredLevel = getSettingPaidLevel(settingKey, key)
-    if (requiredLevel === undefined || canUpdatePaidSetting(requiredLevel)) {
+    if (canAccessSetting(key)) {
       return value
     }
     if (Object.prototype.hasOwnProperty.call(defaults, key)) {
@@ -185,8 +208,7 @@ export const createSettingAtom = <T extends object>(
     key: K,
     value: ReturnType<typeof getSettingsRaw>[K],
   ) => {
-    const requiredLevel = getSettingPaidLevel(settingKey, String(key))
-    if (!canUpdatePaidSetting(requiredLevel)) {
+    if (!canAccessSetting(String(key))) {
       return
     }
     const updated = Date.now()

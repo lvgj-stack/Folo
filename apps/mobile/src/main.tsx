@@ -9,6 +9,7 @@ import {
   queryClientContext,
   syncApiContext,
 } from "@follow/store/context"
+import { provideCustomAIProviderSettings } from "@follow/store/custom-ai/provider"
 import { registerRootComponent } from "expo"
 import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
@@ -18,6 +19,7 @@ import { RootSiblingParent } from "react-native-root-siblings"
 import { enableFreeze } from "react-native-screens"
 
 import { App } from "./App"
+import { getGeneralSettings } from "./atoms/settings/general"
 import { BottomTabProvider } from "./components/layouts/tabbar/BottomTabProvider"
 import { ReactNativeTab } from "./components/layouts/tabbar/ReactNativeTab"
 import { Lightbox } from "./components/ui/lightbox/Lightbox"
@@ -45,6 +47,7 @@ authClientContext.provide(authClient)
 queryClientContext.provide(queryClient)
 apiContext.provide(followApi)
 syncApiContext.provide(followApi.sync)
+provideCustomAIProviderSettings(() => getGeneralSettings().customAIProvider)
 
 enableFreeze(true)
 ;[Image, LinearGradient].forEach((Component) => {

@@ -40,6 +40,20 @@ export interface GeneralSettings {
 
   // @mobile
   openLinksInExternalApp: boolean
+
+  /**
+   * An OpenAI-compatible endpoint that this device calls directly for AI translation and
+   * summary, instead of the Folo server. Device-local: it holds an API key, so it never syncs.
+   */
+  customAIProvider: CustomAIProviderSettings
+}
+
+export interface CustomAIProviderSettings {
+  enabled: boolean
+  /** Base URL of an OpenAI-compatible API, e.g. https://api.openai.com/v1 */
+  baseURL: string
+  apiKey: string
+  model: string
 }
 
 export type AccentColor =
