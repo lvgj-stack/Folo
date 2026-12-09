@@ -43,6 +43,13 @@ export const defaultGeneralSettings: GeneralSettings = {
 
   // @mobile
   openLinksInExternalApp: false,
+
+  customAIProvider: {
+    enabled: false,
+    baseURL: "",
+    apiKey: "",
+    model: "",
+  },
 }
 
 export const defaultUISettings: UISettings = {

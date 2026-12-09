@@ -17,7 +17,11 @@ import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated
 import { useColor } from "react-native-uikit-colors"
 import type { MenuItemIconProps } from "zeego/lib/typescript/menu"
 
-import { getActionLanguage, useGeneralSettingKey } from "@/src/atoms/settings/general"
+import {
+  getActionLanguage,
+  useGeneralSettingKey,
+  useIsCustomAIProviderReady,
+} from "@/src/atoms/settings/general"
 import { ActionBarItem } from "@/src/components/ui/action-bar/ActionBarItem"
 import { DropdownMenu } from "@/src/components/ui/context-menu"
 import { DocmentCuteReIcon } from "@/src/icons/docment_cute_re"
@@ -91,8 +95,11 @@ const HeaderRightActionsImpl = ({
   const [showReadability, setShowReadability] = useAtom(showReadabilityAtom)
   const translationSetting = useGeneralSettingKey("translation")
   const userRole = useUserRole()
-  // Free plans don't include AI translation, so neither the setting nor an action translates
-  const isTranslationLocked = userRole === UserRole.Free || userRole === UserRole.Trial
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
+  // Free plans don't include AI translation, so neither the setting nor an action translates,
+  // unless a custom AI provider translates on this device
+  const isTranslationLocked =
+    (userRole === UserRole.Free || userRole === UserRole.Trial) && !isCustomAIProviderReady
   const showAITranslationSetting =
     !isTranslationLocked && (translationSetting || !!entry?.settings?.translation)
   const translationMode = useGeneralSettingKey("translationMode")

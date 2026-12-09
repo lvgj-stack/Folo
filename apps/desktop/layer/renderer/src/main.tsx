@@ -15,6 +15,7 @@ import {
   queryClientContext,
   syncApiContext,
 } from "@follow/store/context"
+import { provideCustomAIProviderSettings } from "@follow/store/custom-ai/provider"
 import { getOS } from "@follow/utils/utils"
 import * as React from "react"
 import { flushSync } from "react-dom"
@@ -24,6 +25,7 @@ import { RouterProvider } from "react-router/dom"
 import { authClient } from "~/lib/auth"
 
 import { setAppIsReady } from "./atoms/app"
+import { getGeneralSettings } from "./atoms/settings/general"
 import { ElECTRON_CUSTOM_TITLEBAR_HEIGHT } from "./constants"
 import { initializeApp } from "./initialize"
 import { registerAppGlobalShortcuts } from "./initialize/global-shortcuts"
@@ -35,6 +37,7 @@ authClientContext.provide(authClient)
 queryClientContext.provide(queryClient)
 apiContext.provide(followApi)
 syncApiContext.provide(followApi.sync)
+provideCustomAIProviderSettings(() => getGeneralSettings().customAIProvider)
 
 initializeApp().finally(() => {
   import("./push-notification").then(({ registerWebPushNotifications }) => {

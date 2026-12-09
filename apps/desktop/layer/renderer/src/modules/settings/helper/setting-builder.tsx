@@ -1,5 +1,10 @@
 import { UserRole } from "@follow/constants"
 import { SettingPaidLevels } from "@follow/shared/settings/constants"
+import {
+  CUSTOM_AI_PROVIDER_UNLOCKED_GENERAL_KEYS,
+  isCustomAIProviderReady,
+} from "@follow/shared/settings/custom-ai"
+import type { CustomAIProviderSettings } from "@follow/shared/settings/interface"
 import { useUserRole } from "@follow/store/user/hooks"
 import type { FC, ReactNode } from "react"
 import * as React from "react"
@@ -56,6 +61,10 @@ export const createSettingBuilder =
     const { settings } = props
     const settingObject = useSetting()
     const role = useUserRole()
+    // Only the general settings hold a custom AI provider, which runs their gated AI features
+    const isCustomAIProviderReadyInSettings = isCustomAIProviderReady(
+      (settingObject as { customAIProvider?: CustomAIProviderSettings }).customAIProvider,
+    )
 
     const filteredSettings = settings.filter((i) => !!i)
     return filteredSettings.map((setting, index) => {
@@ -94,6 +103,11 @@ export const createSettingBuilder =
       }
       const disabledForRole =
         role === UserRole.Free &&
+        !(
+          isCustomAIProviderReadyInSettings &&
+          "key" in assertSetting &&
+          CUSTOM_AI_PROVIDER_UNLOCKED_GENERAL_KEYS.has(String(assertSetting.key))
+        ) &&
         "paidLevel" in assertSetting &&
         assertSetting.paidLevel !== undefined &&
         assertSetting.paidLevel !== SettingPaidLevels.Free &&

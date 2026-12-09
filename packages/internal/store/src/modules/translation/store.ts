@@ -3,6 +3,7 @@ import type { TranslationSchema } from "@follow/database/schemas/types"
 import { TranslationService } from "@follow/database/services/translation"
 import type { SupportedActionLanguage } from "@follow/shared"
 import { toApiSupportedActionLanguage } from "@follow/shared"
+import type { ReadyCustomAIProvider } from "@follow/shared/settings/custom-ai"
 import { checkLanguage } from "@follow/utils/language"
 import { create, indexedResolver, windowScheduler } from "@yornaath/batshit"
 
@@ -10,9 +11,22 @@ import { api } from "../../context"
 import type { Hydratable, Resetable } from "../../lib/base"
 import { createImmerSetter, createTransaction, createZustandStore } from "../../lib/helper"
 import { readNdjsonStream } from "../../lib/stream"
+import { getActiveCustomAIProvider, isCustomAIProviderActive } from "../custom-ai/provider"
+import { htmlToPlainText } from "../custom-ai/summary"
+import type {
+  EntryFieldTranslations,
+  EntryHtmlField,
+  EntryTranslationJob,
+} from "../custom-ai/translate"
+import { translateEntries } from "../custom-ai/translate"
 import { getEntry } from "../entry/getter"
 import { useUserStore } from "../user/store"
-import type { EntryTranslation, TranslationFieldArray, TranslationMode } from "./types"
+import type {
+  EntryTranslation,
+  TranslationField,
+  TranslationFieldArray,
+  TranslationMode,
+} from "./types"
 import { translationFields } from "./types"
 
 type TranslationModel = Omit<TranslationSchema, "createdAt">
@@ -89,8 +103,90 @@ class TranslationActions implements Hydratable, Resetable {
 
 export const translationActions = new TranslationActions()
 
+type TranslationGroup = {
+  language: SupportedActionLanguage
+  fields: string
+  mode: TranslationMode
+  ids: string[]
+  keyById: Record<string, string>
+}
+
+const isHtmlField = (field: TranslationField): field is EntryHtmlField =>
+  field === "content" || field === "readabilityContent"
+
+const toTranslationModel = (
+  entryId: string,
+  language: SupportedActionLanguage,
+  fields: EntryFieldTranslations | undefined,
+): TranslationModel => ({
+  entryId,
+  language,
+  title: fields?.title ?? null,
+  description: fields?.description ?? null,
+  content: fields?.content ?? null,
+  readabilityContent: fields?.readabilityContent ?? null,
+})
+
 class TranslationSyncService {
   private currentMode?: TranslationMode
+
+  private isStaleMode(mode: TranslationMode) {
+    return !!this.currentMode && this.currentMode !== mode
+  }
+
+  /**
+   * Translates a group on this device through the custom AI provider, showing the translations
+   * as they come in.
+   */
+  private async translateGroupWithCustomProvider(
+    provider: ReadyCustomAIProvider,
+    group: TranslationGroup,
+    results: Record<string, TranslationModel | null>,
+  ) {
+    const fields = group.fields.split(",") as TranslationField[]
+    const jobs: EntryTranslationJob[] = []
+    for (const entryId of group.ids) {
+      const entry = getEntry(entryId)
+      if (!entry) continue
+      const job: EntryTranslationJob = { entryId, texts: {}, htmls: {} }
+      for (const field of fields) {
+        const value = entry[field]
+        if (!value) continue
+        if (isHtmlField(field)) job.htmls[field] = value
+        // Descriptions may hold markup, the translation is plain text
+        else job.texts[field] = /<[a-z][\s\S]*>/i.test(value) ? htmlToPlainText(value) : value
+      }
+      jobs.push(job)
+    }
+
+    const toModels = (translations: Map<string, EntryFieldTranslations>) =>
+      [...translations].map(([entryId, translated]) =>
+        toTranslationModel(entryId, group.language, translated),
+      )
+
+    const { translations, incompleteEntryIds } = await translateEntries(provider, jobs, {
+      language: group.language,
+      mode: group.mode,
+      onProgress: (partial) => {
+        if (this.isStaleMode(group.mode)) return
+        translationActions.upsertManyInSession(toModels(partial))
+      },
+    })
+    if (this.isStaleMode(group.mode)) return
+
+    const models = toModels(translations)
+    translationActions.upsertManyInSession(models)
+    // Only a translation without gaps is saved, so a partly failed one is retried next launch
+    await Promise.all(
+      models
+        .filter((model) => !incompleteEntryIds.has(model.entryId))
+        .map((model) => TranslationService.insertTranslation(model)),
+    )
+    for (const model of models) {
+      const key = group.keyById[model.entryId]
+      if (key) results[key] = model
+    }
+  }
 
   private async ensureMode(mode: TranslationMode) {
     if (!this.currentMode) {
@@ -130,16 +226,7 @@ class TranslationSyncService {
 
       // Group by language + fields + mode to minimize stream calls
       const groupKey = (r: KeyParts) => `${r.language}#${r.fields}#${r.mode}`
-      const grouped = new Map<
-        string,
-        {
-          language: SupportedActionLanguage
-          fields: string
-          mode: TranslationMode
-          ids: string[]
-          keyById: Record<string, string>
-        }
-      >()
+      const grouped = new Map<string, TranslationGroup>()
 
       for (const r of requests) {
         const gk = groupKey(r)
@@ -165,6 +252,16 @@ class TranslationSyncService {
           for (const id of group.ids) {
             if (!group.keyById[id]) continue
             results[group.keyById[id]] = null
+          }
+          continue
+        }
+
+        const customProvider = getActiveCustomAIProvider()
+        if (customProvider) {
+          try {
+            await this.translateGroupWithCustomProvider(customProvider, group, results)
+          } catch (e) {
+            console.error("Custom AI provider translation failed:", e)
           }
           continue
         }
@@ -232,7 +329,8 @@ class TranslationSyncService {
   }) {
     const userRole = useUserStore.getState().role
 
-    if (userRole === UserRole.Free) return null
+    // The Folo server translates for paid plans only, a custom AI provider on this device for all
+    if (userRole === UserRole.Free && !isCustomAIProviderActive()) return null
     const translationMode = mode ?? "bilingual"
     await this.ensureMode(translationMode)
 

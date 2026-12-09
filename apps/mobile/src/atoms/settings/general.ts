@@ -1,3 +1,4 @@
+import { isCustomAIProviderReady } from "@follow/shared/settings/custom-ai"
 import { defaultGeneralSettings } from "@follow/shared/settings/defaults"
 import type { GeneralSettings } from "@follow/shared/settings/interface"
 import type { FetchEntriesPropsSettings } from "@follow/store/entry/types"
@@ -37,7 +38,14 @@ export const generalLocalOnlyKeys: (keyof GeneralSettings)[] = [
   "language",
   "appLaunchOnStartup",
   "voice",
+  // Holds an API key, which must not leave this device
+  "customAIProvider",
 ]
+
+/** Whether AI translation and summary run on this device through a custom AI provider */
+export function useIsCustomAIProviderReady() {
+  return useGeneralSettingSelector((s) => isCustomAIProviderReady(s.customAIProvider))
+}
 
 export function useActionLanguage() {
   const actionLanguage = useGeneralSettingSelector((s) => s.actionLanguage)

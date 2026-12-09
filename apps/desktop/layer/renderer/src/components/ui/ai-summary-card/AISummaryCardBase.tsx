@@ -1,5 +1,6 @@
 import { AutoResizeHeight } from "@follow/components/ui/auto-resize-height/index.js"
 import { MotionButtonBase } from "@follow/components/ui/button/index.js"
+import { CustomAIRequestError } from "@follow/store/custom-ai/client"
 import { cn } from "@follow/utils/utils"
 import { FollowAPIError } from "@follow-app/client-sdk"
 import type { ReactNode } from "react"
@@ -228,6 +229,9 @@ export const AISummaryCardBase: React.FC<AISummaryCardBaseProps> = ({
             message={t("ai.summary_upgrade_required_title")}
             shouldSuggestUpgrade
           />
+        ) : error instanceof CustomAIRequestError ? (
+          // The custom AI provider's own error, such as a wrong key, tells what to fix
+          <DefaultEmptyState message={`${t("ai.summary_not_available")}: ${error.message}`} />
         ) : (
           <DefaultEmptyState message={t("ai.summary_not_available")} />
         )}

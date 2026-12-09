@@ -20,6 +20,7 @@ import {
   setReadabilityStatus,
   useEntryIsInReadability,
 } from "~/atoms/readability"
+import { useIsCustomAIProviderReady } from "~/atoms/settings/general"
 import { useIntegrationSettingValue } from "~/atoms/settings/integration"
 import { useShowSourceContent } from "~/atoms/source-content"
 import { ipcServices } from "~/lib/client"
@@ -261,6 +262,7 @@ export const useEntryActions = ({ entryId, view }: { entryId: string; view: Feed
   const hasEntry = !!entry
 
   const userRole = useUserRole()
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
   const integrationSettings = useIntegrationSettingValue()
 
   const shortcuts = useCommandShortcuts()
@@ -387,7 +389,8 @@ export const useEntryActions = ({ entryId, view }: { entryId: string; view: Feed
             view,
           ),
         active: isShowAITranslationOnce,
-        disabled: userRole === UserRole.Free || userRole === UserRole.Trial,
+        disabled:
+          (userRole === UserRole.Free || userRole === UserRole.Trial) && !isCustomAIProviderReady,
         entryId,
       }),
       new EntryActionMenuItem({
@@ -498,6 +501,7 @@ export const useEntryActions = ({ entryId, view }: { entryId: string; view: Feed
     isCurrentVisitEntry,
     isShowSourceContent,
     userRole,
+    isCustomAIProviderReady,
     isShowAITranslationAuto,
     isShowAITranslationOnce,
     isCollection,

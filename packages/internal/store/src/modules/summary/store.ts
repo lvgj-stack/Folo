@@ -6,7 +6,10 @@ import { toApiSupportedActionLanguage } from "@follow/shared"
 import { api } from "../../context"
 import type { Hydratable, Resetable } from "../../lib/base"
 import { createImmerSetter, createTransaction, createZustandStore } from "../../lib/helper"
+import { getActiveCustomAIProvider } from "../custom-ai/provider"
+import { summarizeArticle } from "../custom-ai/summary"
 import { getEntry } from "../entry/getter"
+import { entrySyncServices } from "../entry/store"
 import { SummaryGeneratingStatus } from "./enum"
 import type { StatusID } from "./utils"
 import { getGenerateSummaryStatusId } from "./utils"
@@ -99,6 +102,38 @@ class SummaryActions implements Resetable, Hydratable {
 
 export const summaryActions = new SummaryActions()
 
+/** Summarizes an entry on this device through the custom AI provider */
+const summarizeWithCustomProvider = async ({
+  entryId,
+  target,
+  actionLanguage,
+}: {
+  entryId: string
+  target: "content" | "readabilityContent"
+  actionLanguage: SupportedActionLanguage
+}): Promise<{ data: string | null }> => {
+  const provider = getActiveCustomAIProvider()
+  if (!provider) return { data: null }
+
+  let entry = getEntry(entryId)
+  // The list only holds the description; the summary needs the full content
+  if (target === "content" && !entry?.content) {
+    await entrySyncServices.fetchEntryDetail(entryId).catch(() => null)
+    entry = getEntry(entryId)
+  }
+  const html =
+    (target === "readabilityContent" ? entry?.readabilityContent : entry?.content) ||
+    entry?.description
+  if (!html) return { data: null }
+
+  const data = await summarizeArticle(provider, {
+    title: entry?.title,
+    html,
+    language: actionLanguage,
+  })
+  return { data }
+}
+
 class SummarySyncService {
   private pendingPromises: Record<StatusID, Promise<string | null>> = {}
 
@@ -131,13 +166,15 @@ class SummarySyncService {
       state.generatingStatus[statusID] = SummaryGeneratingStatus.Pending
     })
 
-    // Use Our AI to generate summary
-    const pendingPromise = api()
-      .ai.summary({
-        id: entryId,
-        language: toApiSupportedActionLanguage(actionLanguage),
-        target,
-      })
+    // A custom AI provider on this device takes the place of the Folo server
+    const request = getActiveCustomAIProvider()
+      ? summarizeWithCustomProvider({ entryId, target, actionLanguage })
+      : api().ai.summary({
+          id: entryId,
+          language: toApiSupportedActionLanguage(actionLanguage),
+          target,
+        })
+    const pendingPromise = request
       .then((summary) => {
         const generatedSummary = summary.data?.trim() ? summary.data : null
 

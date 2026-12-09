@@ -17,7 +17,11 @@ import Animated, { FadeInDown, FadeInUp, useSharedValue, withTiming } from "reac
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useColor } from "react-native-uikit-colors"
 
-import { useActionLanguage, useGeneralSettingKey } from "@/src/atoms/settings/general"
+import {
+  useActionLanguage,
+  useGeneralSettingKey,
+  useIsCustomAIProviderReady,
+} from "@/src/atoms/settings/general"
 import { useUISettingKey } from "@/src/atoms/settings/ui"
 import { BottomTabBarHeightContext } from "@/src/components/layouts/tabbar/contexts/BottomTabBarHeightContext"
 import { SafeNavigationScrollView } from "@/src/components/layouts/views/SafeNavigationScrollView"
@@ -260,10 +264,13 @@ const EntryContentWebViewWithContext = ({ entryId }: { entryId: string }) => {
   const showTranslationOnce = useAtomValue(showAITranslationAtom)
   const actionLanguage = useActionLanguage()
   const userRole = useUserRole()
+  const isCustomAIProviderReady = useIsCustomAIProviderReady()
   const showTranslation = translationSetting || showTranslationOnce
   const translationPrefetchEnabled =
     showTranslation &&
-    (userRole == null || (userRole !== UserRole.Free && userRole !== UserRole.Trial))
+    (isCustomAIProviderReady ||
+      userRole == null ||
+      (userRole !== UserRole.Free && userRole !== UserRole.Trial))
   const entry = useEntry(entryId, (state) => ({
     content: state.content,
     readabilityContent: state.readabilityContent,

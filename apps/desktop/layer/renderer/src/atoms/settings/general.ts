@@ -1,4 +1,5 @@
 import { createSettingAtom } from "@follow/atoms/helper/setting.js"
+import { isCustomAIProviderReady } from "@follow/shared/settings/custom-ai"
 import { defaultGeneralSettings } from "@follow/shared/settings/defaults"
 import { hookEnhancedSettings as baseHookEnhancedSettings } from "@follow/shared/settings/hook"
 import type { GeneralSettings } from "@follow/shared/settings/interface"
@@ -73,6 +74,11 @@ export function getActionLanguage() {
   ) as SupportedLanguages
 }
 
+/** Whether AI translation and summary run on this device through a custom AI provider */
+export function useIsCustomAIProviderReady() {
+  return useGeneralSettingSelectorInternal((s) => isCustomAIProviderReady(s.customAIProvider))
+}
+
 export function useHideAllReadSubscriptions() {
   const hideAllReadSubscriptions = useGeneralSettingKey("hideAllReadSubscriptions")
   const unreadOnly = useGeneralSettingKey("unreadOnly")
@@ -85,6 +91,8 @@ export const generalLocalOnlyKeys: (keyof GeneralSettings)[] = [
   "sendAnonymousData",
   "language",
   "voice",
+  // Holds an API key, which must not leave this device
+  "customAIProvider",
 ]
 
 export const enhancedGeneralSettingKeys = new Set<keyof GeneralSettings>([

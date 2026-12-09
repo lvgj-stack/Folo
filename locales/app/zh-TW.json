@@ -244,6 +244,8 @@
   "entry_content.selection_toolbar.copy": "複製",
   "entry_content.selection_toolbar.copy_image": "複製圖片",
   "entry_content.selection_toolbar.copying": "複製中...",
+  "entry_content.selection_toolbar.explain": "解釋",
+  "entry_content.selection_toolbar.explaining": "正在解釋…",
   "entry_content.selection_toolbar.poster_copied": "海報已複製到剪貼簿",
   "entry_content.selection_toolbar.poster_copy_failed": "複製海報失敗",
   "entry_content.selection_toolbar.share": "分享",

@@ -1,6 +1,11 @@
 import { UserRole } from "@follow/constants"
 import { useRefValue } from "@follow/hooks"
 import { getSettingPaidLevel, SettingPaidLevels } from "@follow/shared/settings/constants"
+import {
+  isCustomAIProviderReady,
+  isUnlockedByCustomAIProvider,
+} from "@follow/shared/settings/custom-ai"
+import type { CustomAIProviderSettings } from "@follow/shared/settings/interface"
 import { useUserStore } from "@follow/store/user/store"
 import { createAtomHooks } from "@follow/utils"
 import { EventBus } from "@follow/utils/event-bus"
@@ -55,8 +60,22 @@ export const createSettingAtom = <T extends object>(
       .map((key) => [key, defaults[key]]),
   )
 
+  // A custom AI provider on this device runs the AI features that the plans gate on the server
+  const readCustomAIProviderReady = (settings: unknown) =>
+    isCustomAIProviderReady(
+      (settings as { customAIProvider?: CustomAIProviderSettings } | null)?.customAIProvider,
+    )
+  const customAIProviderReadyAtom = selectAtom(atom, readCustomAIProviderReady)
+  // The role, while also re-rendering when the custom AI provider gets ready or stops being so
+  const useAccessRole = () => {
+    useAtomValue(customAIProviderReadyAtom)
+    return useRole()
+  }
+
   const isLocked = (key: string, role: Role) =>
-    paidSettingDefaults.has(key) && !canUsePaidLevel(getSettingPaidLevel(settingKey, key), role)
+    paidSettingDefaults.has(key) &&
+    !canUsePaidLevel(getSettingPaidLevel(settingKey, key), role) &&
+    !(isUnlockedByCustomAIProvider(settingKey, key) && readCustomAIProviderReady(getSettingsRaw()))
 
   /**
    * A paid setting the plan lacks reads as its default, as on desktop. The saved value is kept
@@ -106,7 +125,7 @@ export const createSettingAtom = <T extends object>(
     }
 
     const value = useAtomValue(selectedAtom) as ReturnType<typeof getSettings>[T]
-    const role = useRole()
+    const role = useAccessRole()
     if (!key) return value
     return resolveAccessibleValue(String(key), value, role) as ReturnType<typeof getSettings>[T]
   }
@@ -161,7 +180,7 @@ export const createSettingAtom = <T extends object>(
     selector: (s: S) => R,
   ): R => {
     const stableSelector = useRefValue(selector)
-    const role = useRole()
+    const role = useAccessRole()
 
     return useAtomValue(
       useMemo(
@@ -178,7 +197,7 @@ export const createSettingAtom = <T extends object>(
 
   /** Whether the user's plan lacks this paid setting */
   const usePaidSettingLocked = (key: keyof ReturnType<typeof getSettings>) =>
-    isLocked(String(key), useRole())
+    isLocked(String(key), useAccessRole())
 
   /**
    * Saves a setting. While the plan lacks a paid setting, only its default is saved: the setting
@@ -213,7 +232,7 @@ export const createSettingAtom = <T extends object>(
 
   const useSettingValue = () => {
     const value = useSettingValueRaw()
-    const role = useRole()
+    const role = useAccessRole()
     return useMemo(() => sanitizeSettings(value, role), [value, role])
   }
 
